@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "FolkVoice"
+description = "A mobile-first folktale voice studio: record a memory, transcribe it with ElevenLabs, and listen to a warm narrated MP3 saved in App Storage."
+version = "1.0.0"
+id = "artifacts/folkvoice"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25127
+
+[services.development]
+run = "pnpm --filter @workspace/folkvoice run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/folkvoice", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/folkvoice/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25127"
+BASE_PATH = "/"

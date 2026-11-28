@@ -1,0 +1,429 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+paths:
+  /story:
+    post:
+      operationId: findStory
+      summary: Identify a documented traditional folktale and faithfully retell it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StoryInput"
+      responses:
+        "200":
+          description: Verified match or real-tale suggestions; no speech or video is generated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoryResult"
+        "400":
+          $ref: "#/components/responses/VoiceError"
+        "429":
+          $ref: "#/components/responses/VoiceError"
+        "502":
+          $ref: "#/components/responses/VoiceError"
+        "503":
+          $ref: "#/components/responses/VoiceError"
+  /story/stream:
+    post:
+      operationId: streamStory
+      summary: Stream identification and writing progress, then the same final StoryResult
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StoryInput"
+      responses:
+        "200":
+          description: "SSE data events: progress {phase, reasoning?}, result {story}, or error {error}"
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/VoiceError"
+        "429":
+          $ref: "#/components/responses/VoiceError"
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /transcribe:
+    post:
+      operationId: transcribeAudio
+      tags: [voice]
+      summary: Transcribe a browser recording with ElevenLabs
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/RecordingInput"
+      responses:
+        "200":
+          description: Transcript
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transcript"
+        "400":
+          $ref: "#/components/responses/VoiceError"
+        "413":
+          $ref: "#/components/responses/VoiceError"
+        "415":
+          $ref: "#/components/responses/VoiceError"
+        "502":
+          $ref: "#/components/responses/VoiceError"
+  /tts:
+    post:
+      operationId: synthesizeSpeech
+      tags: [voice]
+      summary: Narrate text and persist the MP3 in App Storage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SpeechInput"
+      responses:
+        "200":
+          description: Public MP3 link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpeechAudio"
+        "400":
+          $ref: "#/components/responses/VoiceError"
+        "502":
+          $ref: "#/components/responses/VoiceError"
+  /audio/{filename}:
+    get:
+      operationId: getPublicAudio
+      tags: [voice]
+      summary: Play a public generated MP3 from App Storage
+      parameters:
+        - in: path
+          name: filename
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: MP3 audio
+          content:
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/VoiceError"
+  /auth/user:
+    get:
+      operationId: getCurrentAuthUser
+      responses:
+        "200":
+          description: Current signed-in user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUserEnvelope"
+  /login:
+    get:
+      operationId: beginBrowserLogin
+      responses:
+        "302":
+          description: Redirect to sign-in
+  /callback:
+    get:
+      operationId: handleBrowserLoginCallback
+      responses:
+        "302":
+          description: Sign-in callback redirect
+  /logout:
+    get:
+      operationId: logoutBrowserSession
+      responses:
+        "302":
+          description: Sign-out redirect
+  /storyteller:
+    get:
+      operationId: getStoryteller
+      responses:
+        "200":
+          description: Shared portrait and current user's permissions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Storyteller"
+    post:
+      operationId: saveStoryteller
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PortraitSelection"
+      responses:
+        "200":
+          description: Shared portrait saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Storyteller"
+        "400":
+          $ref: "#/components/responses/VoiceError"
+        "401":
+          $ref: "#/components/responses/VoiceError"
+        "403":
+          $ref: "#/components/responses/VoiceError"
+  /storyteller/upload-url:
+    post:
+      operationId: requestPortraitUpload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PortraitUploadInput"
+      responses:
+        "200":
+          description: Upload directly to storage, then save uploadId
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortraitUpload"
+        "401":
+          $ref: "#/components/responses/VoiceError"
+        "403":
+          $ref: "#/components/responses/VoiceError"
+  /video:
+    post:
+      operationId: createStoryVideo
+      summary: Start or resume a 480p VEED Fabric job for an existing narration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VideoInput"
+      responses:
+        "202":
+          description: Poll job until completed or failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoryVideo"
+        "400":
+          $ref: "#/components/responses/VoiceError"
+        "409":
+          $ref: "#/components/responses/VoiceError"
+        "502":
+          $ref: "#/components/responses/VoiceError"
+  /video/{jobId}:
+    get:
+      operationId: getStoryVideo
+      parameters:
+        - in: path
+          name: jobId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Current video job; videoUrl contains MP4 when completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoryVideo"
+        "404":
+          $ref: "#/components/responses/VoiceError"
+  /media/{filename}:
+    get:
+      operationId: getPublicMedia
+      parameters:
+        - in: path
+          name: filename
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Public portrait or MP4 with byte-range support
+components:
+  responses:
+    VoiceError:
+      description: Voice processing failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/VoiceError"
+  schemas:
+    AuthUser:
+      type: object
+      required: [id, email, firstName, lastName, profileImageUrl]
+      properties:
+        id: { type: string }
+        email: { type: [string, "null"] }
+        firstName: { type: [string, "null"] }
+        lastName: { type: [string, "null"] }
+        profileImageUrl: { type: [string, "null"] }
+    AuthUserEnvelope:
+      type: object
+      required: [user]
+      properties:
+        user:
+          oneOf:
+            - $ref: "#/components/schemas/AuthUser"
+            - type: "null"
+    Storyteller:
+      type: object
+      required: [photoUrl, canManage, ownerConfigured]
+      properties:
+        photoUrl: { type: [string, "null"] }
+        canManage: { type: boolean }
+        ownerConfigured: { type: boolean }
+    PortraitUploadInput:
+      type: object
+      required: [contentType, size]
+      properties:
+        contentType: { type: string, enum: [image/jpeg, image/png, image/webp] }
+        size: { type: integer, minimum: 1, maximum: 8388608 }
+    PortraitUpload:
+      type: object
+      required: [uploadId, uploadUrl]
+      properties:
+        uploadId: { type: string }
+        uploadUrl: { type: string }
+    PortraitSelection:
+      type: object
+      required: [uploadId]
+      properties:
+        uploadId: { type: string, format: uuid }
+    VideoInput:
+      type: object
+      required: [audioUrl]
+      properties:
+        audioUrl: { type: string, format: uri }
+    StoryVideo:
+      type: object
+      required: [jobId, status, videoUrl, error]
+      properties:
+        jobId: { type: string }
+        status: { type: string, enum: [PROCESSING, COMPLETED, FAILED] }
+        videoUrl: { type: [string, "null"] }
+        error: { type: [string, "null"] }
+    RecordingInput:
+      type: object
+      required: [audio]
+      properties:
+        audio:
+          type: string
+          format: binary
+    StoryInput:
+      type: object
+      required: [transcript]
+      properties:
+        transcript: { type: string, minLength: 1, maxLength: 5000 }
+        selectedTaleId:
+          type: string
+          maxLength: 100
+          description: An ID returned in suggestions; explicitly chooses that documented tale
+    TaleSuggestion:
+      type: object
+      required: [id, title, origin]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        origin: { type: string }
+    TaleSource:
+      type: object
+      required: [label, url]
+      properties:
+        label: { type: string }
+        url: { type: string, format: uri }
+    StoryResult:
+      type: object
+      required: [status, title, origin, confidence, reasoning, alternative, sources]
+      properties:
+        status: { type: string, enum: [matched, no_match] }
+        title: { type: [string, "null"] }
+        origin: { type: [string, "null"] }
+        confidence: { type: string, enum: [high, medium, low] }
+        reasoning: { type: string }
+        alternative: { type: [string, "null"] }
+        taleId: { type: string }
+        suggestions:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/TaleSuggestion"
+        script: { type: string }
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaleSource"
+    Transcript:
+      type: object
+      required: [text, languageCode]
+      properties:
+        text:
+          type: string
+        languageCode:
+          type: string
+    SpeechInput:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 5000
+    SpeechAudio:
+      type: object
+      required: [url, objectPath, voiceName, contentType]
+      properties:
+        url:
+          type: string
+        objectPath:
+          type: string
+        voiceName:
+          type: string
+        contentType:
+          type: string
+    VoiceError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
